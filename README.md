@@ -44,7 +44,7 @@ python python/spinproof_verify.py --json abc23xyz           # machine-readable
 
 ```text
 $ python python/spinproof_verify.py https://spinproof.app/r/cdtupn9m
-SpinProof verifier 1.0.0
+SpinProof verifier 1.1.0
 Proof   https://spinproof.app/r/cdtupn9m
 Title   Verifier example · spin 1 · Lock v2
 Result  Farah, Gabriel
@@ -100,7 +100,7 @@ Every step of the maths is also exported on its own (`fingerprint`, `statement`,
 | drand (scheduled draws) | The randomness is the SHA-256 of the round's signature, the round is the first published after entries closed, and two public drand relays return the same round. |
 | Draw | Recomputing the draw gives exactly the published winners, in order. |
 | Teams | The teams follow from the draw order. |
-| Wheel 2 (linked wheels) | Wheel 2's list is the locked one, and the same seed gives each winner exactly the item shown. |
+| Wheels 2 to 5 (linked wheels) | Each wheel's list is the locked one, and the same seed gives each winner exactly the item shown. |
 
 ## How a SpinProof draw works
 
@@ -121,7 +121,8 @@ seed      = SHA-256(secret ":" browser_number)
 
 - `mode` is `pick`, `teams`, `eliminate` or `linked`; `draws` is how many entries are drawn (everyone in team and
   elimination mode); `teams` is the number of teams, or `0`; `weighted` is `1` or `0`; `wheel2_fingerprint` is the
-  fingerprint of wheel 2's list, or `-`.
+  fingerprint of wheel 2's list, or `-`. With three to five linked wheels the fingerprints of wheels 3 to 5 follow, each
+  after another `:`.
 - When the host presses Spin, the server fixes the entries and the secret and returns **only the lock**.
 - Only then does the host's browser send `browser_number`, 32 random bytes as 64 hex characters. The server could
   not aim its secret at a winner because it did not know the number; the browser could not aim the number because
@@ -163,6 +164,9 @@ for j = 0, 1, 2, …:
 - **Elimination:** everyone is drawn; draw `j` is out in round `j + 1`, and the last one drawn is left standing.
 - **Linked wheels:** wheel 2 is drawn the same way with the same seed and its own fingerprint,
   `SHA-256(seed ":" wheel2_fingerprint ":" j)`, one draw per winner; winner `j` gets wheel 2's draw `j`.
+- **Wheels 3 to 5:** each has a seed of its own, `SHA-256(seed ":wheel3")` for wheel 3 and so on, and is drawn with it
+  and its own fingerprint in the same way. So two wheels with the same list do not give the same item. (New on
+  28 December 2026.)
 
 ## What a proof can and cannot show
 
@@ -195,6 +199,7 @@ The verifier reads the public record at `GET https://spinproof.app/api/spins/{co
 | `mode`, `winners_count`, `teams_count`, `teams` | how the draw was made, and the teams it produced |
 | `weighted`, `weights` | weighted draw and each entry's weight (public even when names are shortened) |
 | `prizes`, `prizes_fingerprint`, `prize_winners` | linked wheels: wheel 2's list, fingerprint and draws |
+| `more` | linked wheels 3 to 5, in order: a list of `{title, prizes, prizes_fingerprint, prize_winners}`; empty or missing with two wheels |
 | `drand` | scheduled draws: `round`, `randomness`, `signature`, `chain`, `entries_closed_at` |
 | `winners` | the draws in order, each `{index, name}` (0-based position in wheel order) |
 | `locked_at`, `revealed_at` | when the spin was locked and revealed |
@@ -211,7 +216,7 @@ SpinProof's own test suite, so any new implementation can be checked against the
 are complete proof records in every mode (Lock v1, Lock v2, weighted, teams, elimination, linked wheels, an
 automatic reveal and a scheduled draw on a real drand round). They were made on a test copy of SpinProof with
 made-up names and do not exist on spinproof.app. The tests also change each fixture (a winner, the secret, the lock,
-the mode, the browser number, the teams, wheel 2, the drand round) and expect every change to be caught.
+the mode, the browser number, the teams, wheels 2 to 5, the drand round) and expect every change to be caught.
 
 ## Reporting a problem
 
