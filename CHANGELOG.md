@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 – 28 December 2026
+
+- Wording only: a spin with a single team rule no longer says "1 rules". Every check is the same as in 1.2.0.
+
 ## 1.2.0 – 28 December 2026
 
 - Teams can now have names, leaders and rules (`team_setup` in the proof record): who had to be together and who apart.

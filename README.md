@@ -44,7 +44,7 @@ python python/spinproof_verify.py --json abc23xyz           # machine-readable
 
 ```text
 $ python python/spinproof_verify.py https://spinproof.app/r/cdtupn9m
-SpinProof verifier 1.2.0
+SpinProof verifier 1.2.1
 Proof   https://spinproof.app/r/cdtupn9m
 Title   Verifier example · spin 1 · Lock v2
 Result  Farah, Gabriel
