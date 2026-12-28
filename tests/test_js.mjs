@@ -106,6 +106,8 @@ test('linked wheels, teams and drand cannot be changed', async () => {
     const setup = ruled.team_setup;
     assert.ok(sv.resultLine(ruled).startsWith('Tigers: '));
     assert.ok((await sv.verify(ruled, offline)).some((c) => c.text.startsWith('Team rules: ')));
+    const single = await sv.verify({ ...ruled, team_setup: { ...setup, rules: setup.rules.slice(0, 1) } }, offline);
+    assert.ok(single.some((c) => c.text.includes('the one rule that was locked')));
     for (const other of [null, { ...setup, leaders: false }, { ...setup, names: ['Lions'] }, { ...setup, rules: [] }, { ...setup, rules: setup.rules.slice(0, 1) }]) {
         assert.ok(await fails({ ...ruled, team_setup: other }));
     }

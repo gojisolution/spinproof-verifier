@@ -146,6 +146,8 @@ class Fixtures(unittest.TestCase):
         setup = ruled['team_setup']
         self.assertTrue(sv.result_line(ruled).startswith('Tigers: '))
         self.assertTrue(any(c.text.startswith('Team rules: ') for c in sv.verify(ruled)))
+        single = sv.verify({**ruled, 'team_setup': {**setup, 'rules': setup['rules'][:1]}})
+        self.assertTrue(any('the one rule that was locked' in c.text for c in single))
         for other in (None, {**setup, 'leaders': False}, {**setup, 'names': ['Lions']}, {**setup, 'rules': []},
                       {**setup, 'rules': setup['rules'][:1]}):
             self.assertTrue(fails({**ruled, 'team_setup': other}))
