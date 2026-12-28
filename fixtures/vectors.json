@@ -24,5 +24,20 @@
         "prizes_fingerprint": "aa3c8da1670dc48a96a8dd51a029cd88f53ad37a6c84d73636546bf7c1443426",
         "lock": "36e0378f2906d02479971a67281f3b7d6585e371e05f2d6c91266b7fcde790df",
         "prize_pick_2": [1, 0]
+    },
+    "v2_more": {
+        "about": "Three and four linked wheels: wheel 2 is the one of v2_linked, wheel 3 has the same list and still draws its own.",
+        "statement": "spinproof-v2:efabca265b83225159c1135394afa6dc694e2a3a24a4a8ccd68c8cbc81532357:5:linked:2:0:0:aa3c8da1670dc48a96a8dd51a029cd88f53ad37a6c84d73636546bf7c1443426:aa3c8da1670dc48a96a8dd51a029cd88f53ad37a6c84d73636546bf7c1443426:acf77f0e6edfb0549ddd9e0bfc32db1c83cf4dc22377c0001a329d70300c3acf",
+        "lock": "960e8ae4143c0126b8f7bb45d14d9ff1578901fff215c09bc1d0bb0cc63efb73",
+        "wheels": [
+            {"prizes": ["Mug", "Cap", "Pen"],
+             "prizes_fingerprint": "aa3c8da1670dc48a96a8dd51a029cd88f53ad37a6c84d73636546bf7c1443426",
+             "seed": "141a0ae4c125313623880b8550178c312f63ec4ee4c04d4f44a455347f4a723c",
+             "pick_2": [0, 2]},
+            {"prizes": ["Red", "Blue", "Green", "Gold"],
+             "prizes_fingerprint": "acf77f0e6edfb0549ddd9e0bfc32db1c83cf4dc22377c0001a329d70300c3acf",
+             "seed": "6129569689bb7a84d7917412eac890e6b5f685114c907663df991e7f2dad72f3",
+             "pick_2": [0, 3]}
+        ]
     }
 }
