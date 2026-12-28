@@ -75,6 +75,19 @@ test('Lock v2 seals the settings and the browser number', async () => {
     assert.ok(auto.some((c) => c.status === 'skip' && c.text.startsWith('Browser number: none')));
 });
 
+test('known answers: teams with rules', async () => {
+    const T = V.teams_rules;
+    assert.equal(await sv.teamSeal(T.seal.setup), T.seal.sha256);
+    for (const [part, people] of [[T, T.entries], [T.ring, T.entries.slice(0, 6)]]) {
+        for (const { k, teams, order } of part.draws) {
+            const drawn = await sv.teamOrder(await sv.sha256(`team vector ${k}`), await sv.fingerprint(people), people.length, teams, part.rules);
+            assert.deepEqual(drawn, order);
+            assert.ok(sv.rulesKept(part.rules, sv.dealTeams(drawn, teams)));
+        }
+    }
+    assert.equal(sv.ruleGroups([{ kind: 'with', who: [0, 1] }, { kind: 'apart', who: [0, 1] }]), null);
+});
+
 test('linked wheels, teams and drand cannot be changed', async () => {
     const linked = load('v2-linked.json');
     assert.ok(await fails({ ...linked, prize_winners: [...linked.prize_winners].reverse() }));
@@ -89,6 +102,13 @@ test('linked wheels, teams and drand cannot be changed', async () => {
     assert.ok(await fails({ ...five, more: five.more.slice(0, -1) }));
     assert.ok(await fails({ ...five, more: [...five.more].reverse() }));
     assert.match(sv.resultLine(five), / → .+ · .+ · .+ · /);
+    const ruled = load('v2-teams-rules.json');
+    const setup = ruled.team_setup;
+    assert.ok(sv.resultLine(ruled).startsWith('Tigers: '));
+    assert.ok((await sv.verify(ruled, offline)).some((c) => c.text.startsWith('Team rules: ')));
+    for (const other of [null, { ...setup, leaders: false }, { ...setup, names: ['Lions'] }, { ...setup, rules: [] }, { ...setup, rules: setup.rules.slice(0, 1) }]) {
+        assert.ok(await fails({ ...ruled, team_setup: other }));
+    }
     const teams = load('v2-teams.json');
     assert.ok(await fails({ ...teams, teams: [...teams.teams].reverse() }));
     const drand = load('v1-drand.json');

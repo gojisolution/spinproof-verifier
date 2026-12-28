@@ -71,6 +71,17 @@ class Vectors(unittest.TestCase):
             self.assertEqual(sv.pick_indexes(wheel['seed'], wheel['prizes_fingerprint'], len(wheel['prizes']), 2),
                              wheel['pick_2'])
 
+    def test_teams_with_rules(self):
+        v = VECTORS['teams_rules']
+        self.assertEqual(sv.team_seal(v['seal']['setup']), v['seal']['sha256'])
+        for part, people in ((v, v['entries']), (v['ring'], v['entries'][:6])):
+            for draw in part['draws']:
+                order = sv.team_order(sv.sha256(f"team vector {draw['k']}"), sv.fingerprint(people), len(people),
+                                      draw['teams'], part['rules'])
+                self.assertEqual(order, draw['order'])
+                self.assertTrue(sv.rules_kept(part['rules'], sv.deal_teams(order, draw['teams'])))
+        self.assertIsNone(sv.rule_groups([{'kind': 'with', 'who': [0, 1]}, {'kind': 'apart', 'who': [0, 1]}]))
+
     def test_teams_and_drand_rounds(self):
         self.assertEqual(sv.deal_teams([0, 1, 2, 3, 4], 2), [[0, 2, 4], [1, 3]])
         self.assertEqual(sv.first_round_after(sv.QUICKNET_GENESIS + 0.5), 2)
@@ -131,6 +142,13 @@ class Fixtures(unittest.TestCase):
         self.assertIn(' · ', sv.result_line(five))
         teams = load(ROOT / 'fixtures' / 'v2-teams.json')
         self.assertTrue(fails({**teams, 'teams': list(reversed(teams['teams']))}))
+        ruled = load(ROOT / 'fixtures' / 'v2-teams-rules.json')
+        setup = ruled['team_setup']
+        self.assertTrue(sv.result_line(ruled).startswith('Tigers: '))
+        self.assertTrue(any(c.text.startswith('Team rules: ') for c in sv.verify(ruled)))
+        for other in (None, {**setup, 'leaders': False}, {**setup, 'names': ['Lions']}, {**setup, 'rules': []},
+                      {**setup, 'rules': setup['rules'][:1]}):
+            self.assertTrue(fails({**ruled, 'team_setup': other}))
         drand = load(ROOT / 'fixtures' / 'v1-drand.json')
         self.assertTrue(fails({**drand, 'drand': {**drand['drand'], 'randomness': '0' * 64}}))
         later = {**drand['drand'], 'entries_closed_at': '2030-01-01T00:00:00.000Z'}
