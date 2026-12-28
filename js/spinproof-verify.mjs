@@ -10,7 +10,7 @@
 // Exit code (command line): 0 when every check passed, 1 when a check failed, 2 when the proof could not be checked.
 // The maths is described in the README of this repository; python/spinproof_verify.py does exactly the same.
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 export const SITE = 'https://spinproof.app';
 
 // drand quicknet, the chain SpinProof's scheduled draws use.
@@ -20,6 +20,7 @@ export const QUICKNET_CHAIN = '52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f66179
 export const DRAND_RELAYS = ['https://api.drand.sh', 'https://drand.cloudflare.com'];
 
 const MAX_WEIGHT = 100;
+const MAX_ATTEMPTS = 5000; // teams with rules: how often a draw may start again
 const WEIGHT_PATTERN = /^(.*?\S)(?:\s+[xX]|\s*[×*])\s*([0-9]{1,3})$/u;
 const HEX64 = /^[0-9a-f]{64}$/;
 const CODE = /^[a-z0-9]{6,16}$/i;
@@ -98,6 +99,90 @@ export function dealTeams(order, count) {
     return teams;
 }
 
+/** Teams with names, leaders or rules: the fingerprint of that setup, which ends the draw statement. */
+export const teamSeal = ({ leaders, names, rules }) => sha256([
+    ...(leaders ? ['leaders'] : []),
+    ...(names || []).flatMap((name, i) => (name ? [`name ${i + 1} ${name}`] : [])),
+    ...(rules || []).map((rule) => [rule.kind, ...rule.who.map((i) => i + 1)].join(' ')),
+].join('\n'));
+
+/**
+ * The people the rules name, in the order they are placed: people kept together are one group, biggest group first,
+ * then the one with the most people to stay apart from, then the one that stands first on the list. null when two
+ * people would have to be both together and apart.
+ */
+export function ruleGroups(rules) {
+    const ascending = (list) => [...list].sort((a, b) => a - b);
+    let groups = ascending(new Set(rules.flatMap((rule) => rule.who))).map((person) => ({ who: [person], apart: [], others: 0 }));
+    for (const { kind, who } of rules) {
+        if (kind !== 'with') continue;
+        const joined = groups.filter((g) => g.who.some((i) => who.includes(i)));
+        groups = [...groups.filter((g) => !joined.includes(g)), { who: ascending(joined.flatMap((g) => g.who)), apart: [], others: 0 }];
+    }
+    for (const [number, { kind, who }] of rules.entries()) {
+        if (kind !== 'apart') continue;
+        for (const group of groups) {
+            const here = group.who.filter((i) => who.includes(i)).length;
+            if (here > 1) return null;
+            if (here) {
+                group.apart.push(number);
+                group.others += who.length - 1;
+            }
+        }
+    }
+    return groups.sort((a, b) => b.who.length - a.who.length || b.others - a.others || a.who[0] - b.who[0]);
+}
+
+/**
+ * Teams with rules: everyone in draw order, position p joining team (p mod teams). The groups are placed first. A
+ * group's first draw picks one of the free places in the teams that are open to it (enough room for the whole group,
+ * and nobody there it must stay apart from), team by team; each further person of the group draws one of the places
+ * still free in that team. Then everyone else is drawn, as in any other draw, into the places left, from the first to
+ * the last. When a group finds no open team, everything starts again with the seed SHA-256(seed ":again1"), then
+ * ":again2" and so on.
+ */
+export async function teamOrder(seed, fp, n, teams, rules) {
+    if (!rules.length) return pickIndexes(seed, fp, n, n);
+    const groups = ruleGroups(rules);
+    for (let attempt = 0; groups && attempt < MAX_ATTEMPTS; attempt++) {
+        const own = attempt ? await sha256(`${seed}:again${attempt}`) : seed;
+        let j = 0;
+        const draw = async (choices) => parseInt((await sha256(`${own}:${fp}:${j++}`)).slice(0, 12), 16) % choices;
+        const free = Array.from({ length: teams }, (_, team) => Array.from({ length: Math.ceil((n - team) / teams) }, (_, k) => team + k * teams));
+        const rulesIn = free.map(() => new Set());
+        const order = Array(n).fill(null);
+        let stuck = false;
+        for (const { who, apart } of groups) {
+            const openTeams = [...free.keys()].filter((t) => free[t].length >= who.length && !apart.some((rule) => rulesIn[t].has(rule)));
+            stuck = !openTeams.length;
+            if (stuck) break;
+            let first = await draw(openTeams.reduce((sum, t) => sum + free[t].length, 0));
+            let team;
+            for (team of openTeams) {
+                if (first < free[team].length) break;
+                first -= free[team].length;
+            }
+            for (const [k, person] of who.entries()) {
+                const seat = k ? await draw(free[team].length) : first;
+                order[free[team].splice(seat, 1)[0]] = person;
+            }
+            apart.forEach((rule) => rulesIn[team].add(rule));
+        }
+        if (stuck) continue;
+        const placed = new Set(order);
+        const rest = Array.from({ length: n }, (_, i) => i).filter((i) => !placed.has(i));
+        for (let p = 0; p < n; p++) order[p] ??= rest.splice(await draw(rest.length), 1)[0];
+        return order;
+    }
+    return [];
+}
+
+/** Whether finished teams keep every rule: one team for "with", a team each for "apart". */
+export function rulesKept(rules, teams) {
+    const teamOf = new Map(teams.flatMap((team, number) => team.map((person) => [person, number])));
+    return rules.every(({ kind, who }) => who.every((i) => teamOf.has(i)) && new Set(who.map((i) => teamOf.get(i))).size === (kind === 'with' ? 1 : who.length));
+}
+
 /** The first drand quicknet round published after a moment (Unix seconds). */
 export const firstRoundAfter = (seconds) => Math.ceil((seconds - QUICKNET_GENESIS) / QUICKNET_PERIOD) + 1;
 
@@ -127,10 +212,12 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
     const winners = proof.winners || [];
     const isWeighted = !!proof.weighted;
     const v2 = Number(proof.version || 1) === 2;
+    const setup = (mode === 'teams' && proof.team_setup) || null; // names, leaders and rules of teams
+    const rules = setup?.rules || [];
 
     // 1. The lock was published before the spin; only the real secret (and statement) give the same hash.
     if (v2) {
-        const stmt = statement(fp, n, mode, count, proof.teams_count, isWeighted, proof.prizes_fingerprint, (proof.more || []).map((w) => w.prizes_fingerprint));
+        const stmt = statement(fp, n, mode, count, proof.teams_count, isWeighted, proof.prizes_fingerprint, setup ? [await teamSeal(setup)] : (proof.more || []).map((w) => w.prizes_fingerprint));
         checks.push(ok(stmt === proof.statement && (await lockV2(secret, stmt)) === proof.commitment,
             `Lock v2: SHA-256(secret:statement) is exactly the lock published before the spin, and the statement matches this draw (${mode}, ${count} drawn from ${n}).`));
     } else {
@@ -172,7 +259,7 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
     }
 
     // 5. The draw itself.
-    const indexes = await pickIndexes(seed, fp, n, count, drawWeights);
+    const indexes = rules.length ? await teamOrder(seed, fp, n, Number(proof.teams_count || 1), rules) : await pickIndexes(seed, fp, n, count, drawWeights);
     const positionsOk = indexes.length === winners.length && indexes.every((index, i) => winners[i]?.index === index);
     const label = (entry) => (isWeighted ? weighted(entry)[0] : entry);
     const namesOk = !entries || winners.every((w) => w.index >= 0 && w.index < n && label(entries[w.index]) === w.name);
@@ -187,6 +274,13 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
         const dealt = teamsCount ? JSON.stringify(dealTeams(winners, teamsCount).map((team) => team.map((m) => m.index))) : '';
         const shown = JSON.stringify((proof.teams || []).map((team) => team.map((m) => m.index)));
         checks.push(ok(!!dealt && dealt === shown, `Teams: the ${teamsCount} teams follow from the draw order (draw j joins team j mod ${teamsCount} + 1).`));
+        if (rules.length) {
+            checks.push(ok(rulesKept(rules, dealTeams(winners.map((w) => w.index), teamsCount)), `Team rules: the teams keep every one of the ${rules.length} rules that were locked before the spin.`));
+        }
+        if (setup?.names?.length || setup?.leaders) {
+            checks.push(v2 ? ok(true, `Team names and leaders: they stand in the lock too${setup.leaders ? ', and the first one drawn into each team is its leader' : ''}.`)
+                : ok(false, 'Team names and leaders: this kind of lock cannot hold them.'));
+        }
     }
 
     // 7. Linked wheels: wheel 2 is drawn with the same seed and its own fingerprint, one draw per winner.
@@ -233,7 +327,7 @@ export const passed = (checks) => {
 
 export function resultLine(proof) {
     const winners = proof.winners || [];
-    if (proof.mode === 'teams') return (proof.teams || []).map((team, i) => `Team ${i + 1}: ${team.map((m) => m.name).join(', ')}`).join('; ');
+    if (proof.mode === 'teams') return (proof.teams || []).map((team, i) => `${proof.team_setup?.names?.[i] || `Team ${i + 1}`}: ${team.map((m) => m.name).join(', ')}`).join('; ');
     if (proof.mode === 'eliminate') return winners.length ? `${winners.at(-1).name} was left standing` : '';
     if (proof.mode === 'linked') return winners.map((w, i) => `${w.name} → ${[proof, ...(proof.more || [])].map((wheel) => wheel.prize_winners?.[i]?.name).join(' · ')}`).join(', ');
     return winners.map((w) => w.name).join(', ');
