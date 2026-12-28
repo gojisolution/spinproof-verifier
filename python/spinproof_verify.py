@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Callable, Optional, Sequence
 
-__version__ = '1.2.0'
+__version__ = '1.2.1'
 
 SITE = 'https://spinproof.app'
 USER_AGENT = f'spinproof-verifier/{__version__} (Python)'
@@ -350,7 +350,9 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
             f'Teams: the {teams_count} teams follow from the draw order (draw j joins team j mod {teams_count} + 1).')
         if rules:
             add(rules_kept(rules, dealt),
-                f'Team rules: the teams keep every one of the {len(rules)} rules that were locked before the spin.')
+                'Team rules: the teams keep '
+                + ('the one rule that was' if len(rules) == 1 else f'every one of the {len(rules)} rules that were')
+                + ' locked before the spin.')
         if setup.get('names') or setup.get('leaders'):
             checks.append(Check('ok', 'Team names and leaders: they stand in the lock too'
                                 + (', and the first one drawn into each team is its leader.' if setup.get('leaders') else '.'))
