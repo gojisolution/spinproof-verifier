@@ -35,6 +35,14 @@ test('known answers: Lock v2', async () => {
     assert.equal(await sv.fingerprint(V.v2_linked.prizes), V.v2_linked.prizes_fingerprint);
     assert.equal(await sv.lockV2(V.secret, linked), V.v2_linked.lock);
     assert.deepEqual(await sv.pickIndexes(seed, V.v2_linked.prizes_fingerprint, 3, 2), V.v2_linked.prize_pick_2);
+    const more = sv.statement(V.fingerprint, 5, 'linked', 2, null, false, V.v2_linked.prizes_fingerprint, V.v2_more.wheels.map((w) => w.prizes_fingerprint));
+    assert.equal(more, V.v2_more.statement);
+    assert.equal(await sv.lockV2(V.secret, more), V.v2_more.lock);
+    for (const [i, wheel] of V.v2_more.wheels.entries()) {
+        assert.equal(await sv.fingerprint(wheel.prizes), wheel.prizes_fingerprint);
+        assert.equal(await sv.wheelSeed(seed, i + 3), wheel.seed);
+        assert.deepEqual(await sv.pickIndexes(wheel.seed, wheel.prizes_fingerprint, wheel.prizes.length, 2), wheel.pick_2);
+    }
     assert.deepEqual(sv.dealTeams([0, 1, 2, 3, 4], 2), [[0, 2, 4], [1, 3]]);
     assert.equal(sv.firstRoundAfter(sv.QUICKNET_GENESIS + 0.5), 2);
 });
@@ -71,6 +79,16 @@ test('linked wheels, teams and drand cannot be changed', async () => {
     const linked = load('v2-linked.json');
     assert.ok(await fails({ ...linked, prize_winners: [...linked.prize_winners].reverse() }));
     assert.ok(await fails({ ...linked, prizes: linked.prizes.slice(0, -1) }));
+    const five = load('v2-linked-5.json');
+    assert.equal(five.more.length, 3);
+    const changed = (i, change) => ({ ...five, more: five.more.map((w, k) => (k === i ? { ...w, ...change(w) } : w)) });
+    for (const i of [0, 1, 2]) {
+        assert.ok(await fails(changed(i, (w) => ({ prize_winners: [...w.prize_winners].reverse() }))), `wheel ${i + 3}: winners`);
+        assert.ok(await fails(changed(i, (w) => ({ prizes: [...w.prizes].reverse() }))), `wheel ${i + 3}: list`);
+    }
+    assert.ok(await fails({ ...five, more: five.more.slice(0, -1) }));
+    assert.ok(await fails({ ...five, more: [...five.more].reverse() }));
+    assert.match(sv.resultLine(five), / → .+ · .+ · .+ · /);
     const teams = load('v2-teams.json');
     assert.ok(await fails({ ...teams, teams: [...teams.teams].reverse() }));
     const drand = load('v1-drand.json');

@@ -58,6 +58,19 @@ class Vectors(unittest.TestCase):
         seed = sv.spin_seed(v['secret'], v['client_seed'])
         self.assertEqual(sv.pick_indexes(seed, linked['prizes_fingerprint'], 3, 2), linked['prize_pick_2'])
 
+    def test_v2_more_wheels(self):
+        v, linked, more = VECTORS, VECTORS['v2_linked'], VECTORS['v2_more']
+        stmt = sv.statement(v['fingerprint'], 5, 'linked', 2, None, False, linked['prizes_fingerprint'],
+                            [w['prizes_fingerprint'] for w in more['wheels']])
+        self.assertEqual(stmt, more['statement'])
+        self.assertEqual(sv.lock_v2(v['secret'], stmt), more['lock'])
+        seed = sv.spin_seed(v['secret'], v['client_seed'])
+        for number, wheel in enumerate(more['wheels'], start=3):
+            self.assertEqual(sv.fingerprint(wheel['prizes']), wheel['prizes_fingerprint'])
+            self.assertEqual(sv.wheel_seed(seed, number), wheel['seed'])
+            self.assertEqual(sv.pick_indexes(wheel['seed'], wheel['prizes_fingerprint'], len(wheel['prizes']), 2),
+                             wheel['pick_2'])
+
     def test_teams_and_drand_rounds(self):
         self.assertEqual(sv.deal_teams([0, 1, 2, 3, 4], 2), [[0, 2, 4], [1, 3]])
         self.assertEqual(sv.first_round_after(sv.QUICKNET_GENESIS + 0.5), 2)
@@ -104,6 +117,18 @@ class Fixtures(unittest.TestCase):
         linked = load(ROOT / 'fixtures' / 'v2-linked.json')
         self.assertTrue(fails({**linked, 'prize_winners': list(reversed(linked['prize_winners']))}))
         self.assertTrue(fails({**linked, 'prizes': linked['prizes'][:-1]}))
+        five = load(ROOT / 'fixtures' / 'v2-linked-5.json')
+        self.assertEqual(len(five['more']), 3)
+        for i in range(3):
+            changed = copy.deepcopy(five)
+            changed['more'][i]['prize_winners'].reverse()
+            self.assertTrue(fails(changed))
+            changed = copy.deepcopy(five)
+            changed['more'][i]['prizes'].reverse()
+            self.assertTrue(fails(changed))
+        self.assertTrue(fails({**five, 'more': five['more'][:-1]}))
+        self.assertTrue(fails({**five, 'more': list(reversed(five['more']))}))
+        self.assertIn(' · ', sv.result_line(five))
         teams = load(ROOT / 'fixtures' / 'v2-teams.json')
         self.assertTrue(fails({**teams, 'teams': list(reversed(teams['teams']))}))
         drand = load(ROOT / 'fixtures' / 'v1-drand.json')
