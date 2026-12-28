@@ -10,7 +10,7 @@
 // Exit code (command line): 0 when every check passed, 1 when a check failed, 2 when the proof could not be checked.
 // The maths is described in the README of this repository; python/spinproof_verify.py does exactly the same.
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 export const SITE = 'https://spinproof.app';
 
 // drand quicknet, the chain SpinProof's scheduled draws use.
@@ -44,14 +44,17 @@ export const fingerprint = (entries) => sha256(entries.join('\n'));
 export const lockV1 = (secret) => sha256(secret);
 
 /** Lock v2: the draw statement sealed by the lock (what is drawn, from which list, and how). */
-export const statement = (fp, entriesCount, mode, draws, teams, isWeighted, prizesFp) =>
-    ['spinproof-v2', fp, entriesCount, mode, draws, teams || 0, isWeighted ? 1 : 0, prizesFp || '-'].join(':');
+export const statement = (fp, entriesCount, mode, draws, teams, isWeighted, prizesFp, moreFps = []) =>
+    ['spinproof-v2', fp, entriesCount, mode, draws, teams || 0, isWeighted ? 1 : 0, prizesFp || '-', ...moreFps].join(':');
 
 /** Lock v2: SHA-256 of secret ":" statement. */
 export const lockV2 = (secret, stmt) => sha256(`${secret}:${stmt}`);
 
 /** Lock v2: the draw seed, the server's secret mixed with the host browser's number ("" if none). */
 export const spinSeed = (secret, clientSeed) => sha256(`${secret}:${clientSeed || ''}`);
+
+/** Linked wheels 3 to 5: each has a seed of its own, made from the draw seed and the wheel's number. */
+export const wheelSeed = (seed, wheel) => sha256(`${seed}:wheel${wheel}`);
 
 /** Scheduled draws: the secret mixed with the drand round's randomness. */
 export const drawSeed = (secret, randomness) => sha256(`${secret}:${randomness}`);
@@ -127,7 +130,7 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
 
     // 1. The lock was published before the spin; only the real secret (and statement) give the same hash.
     if (v2) {
-        const stmt = statement(fp, n, mode, count, proof.teams_count, isWeighted, proof.prizes_fingerprint);
+        const stmt = statement(fp, n, mode, count, proof.teams_count, isWeighted, proof.prizes_fingerprint, (proof.more || []).map((w) => w.prizes_fingerprint));
         checks.push(ok(stmt === proof.statement && (await lockV2(secret, stmt)) === proof.commitment,
             `Lock v2: SHA-256(secret:statement) is exactly the lock published before the spin, and the statement matches this draw (${mode}, ${count} drawn from ${n}).`));
     } else {
@@ -188,13 +191,17 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
 
     // 7. Linked wheels: wheel 2 is drawn with the same seed and its own fingerprint, one draw per winner.
     if (mode === 'linked') {
-        const prizes = proof.prizes || [];
-        const prizeWinners = proof.prize_winners || [];
-        checks.push(ok((await fingerprint(prizes)) === proof.prizes_fingerprint, `Wheel 2: its ${prizes.length} items are exactly the ones that were locked.`));
-        const drawn = await pickIndexes(seed, proof.prizes_fingerprint || '', prizes.length, count);
-        const pairs = winners.map((w, i) => `${w.name} → ${prizeWinners[i]?.name}`).join(', ');
-        checks.push(ok(drawn.length === prizeWinners.length && drawn.every((index, i) => prizeWinners[i].index === index && prizes[index] === prizeWinners[i].name),
-            `Wheel 2: the same seed gives each winner exactly this item: ${pairs}.`));
+        // Wheels 3 to 5 (`more`) are drawn the same way, each with a seed of its own.
+        for (const [k, wheel] of [proof, ...(proof.more || [])].entries()) {
+            const number = k + 2;
+            const prizes = wheel.prizes || [];
+            const prizeWinners = wheel.prize_winners || [];
+            checks.push(ok((await fingerprint(prizes)) === wheel.prizes_fingerprint, `Wheel ${number}: its ${prizes.length} items are exactly the ones that were locked.`));
+            const drawn = await pickIndexes(k ? await wheelSeed(seed, number) : seed, wheel.prizes_fingerprint || '', prizes.length, count);
+            const pairs = winners.map((w, i) => `${w.name} → ${prizeWinners[i]?.name}`).join(', ');
+            checks.push(ok(drawn.length === prizeWinners.length && drawn.every((index, i) => prizeWinners[i].index === index && prizes[index] === prizeWinners[i].name),
+                `Wheel ${number}: ${k ? 'its own seed, made from the same one,' : 'the same seed'} gives each winner exactly this item: ${pairs}.`));
+        }
     }
 
     if (!entries) {
@@ -228,7 +235,7 @@ export function resultLine(proof) {
     const winners = proof.winners || [];
     if (proof.mode === 'teams') return (proof.teams || []).map((team, i) => `Team ${i + 1}: ${team.map((m) => m.name).join(', ')}`).join('; ');
     if (proof.mode === 'eliminate') return winners.length ? `${winners.at(-1).name} was left standing` : '';
-    if (proof.mode === 'linked') return winners.map((w, i) => `${w.name} → ${proof.prize_winners?.[i]?.name}`).join(', ');
+    if (proof.mode === 'linked') return winners.map((w, i) => `${w.name} → ${[proof, ...(proof.more || [])].map((wheel) => wheel.prize_winners?.[i]?.name).join(' · ')}`).join(', ');
     return winners.map((w) => w.name).join(', ');
 }
 
