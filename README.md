@@ -44,7 +44,7 @@ python python/spinproof_verify.py --json abc23xyz           # machine-readable
 
 ```text
 $ python python/spinproof_verify.py https://spinproof.app/r/cdtupn9m
-SpinProof verifier 1.1.0
+SpinProof verifier 1.2.0
 Proof   https://spinproof.app/r/cdtupn9m
 Title   Verifier example · spin 1 · Lock v2
 Result  Farah, Gabriel
@@ -100,6 +100,7 @@ Every step of the maths is also exported on its own (`fingerprint`, `statement`,
 | drand (scheduled draws) | The randomness is the SHA-256 of the round's signature, the round is the first published after entries closed, and two public drand relays return the same round. |
 | Draw | Recomputing the draw gives exactly the published winners, in order. |
 | Teams | The teams follow from the draw order. |
+| Team rules, names and leaders | Who had to be together and who apart, what the teams are called and whether they have leaders were sealed in the lock, and the teams keep every rule. |
 | Wheels 2 to 5 (linked wheels) | Each wheel's list is the locked one, and the same seed gives each winner exactly the item shown. |
 
 ## How a SpinProof draw works
@@ -122,7 +123,7 @@ seed      = SHA-256(secret ":" browser_number)
 - `mode` is `pick`, `teams`, `eliminate` or `linked`; `draws` is how many entries are drawn (everyone in team and
   elimination mode); `teams` is the number of teams, or `0`; `weighted` is `1` or `0`; `wheel2_fingerprint` is the
   fingerprint of wheel 2's list, or `-`. With three to five linked wheels the fingerprints of wheels 3 to 5 follow, each
-  after another `:`.
+  after another `:`. Teams with names, leaders or rules end the statement with the fingerprint of those, see below.
 - When the host presses Spin, the server fixes the entries and the secret and returns **only the lock**.
 - Only then does the host's browser send `browser_number`, 32 random bytes as 64 hex characters. The server could
   not aim its secret at a winner because it did not know the number; the browser could not aim the number because
@@ -161,6 +162,18 @@ for j = 0, 1, 2, …:
 - **Weighted draws** (`Aisha *3`, `Aisha x3`, `Aisha ×3`): `value mod (total weight still in the draw)`, then walk
   the remaining entries in order, subtracting each weight, until the running value drops below zero.
 - **Teams:** everyone is drawn; draw `j` joins team `j mod teams` (+1 when counting from 1).
+- **Teams with names, leaders or rules** (new on 28 December 2026): `":" SHA-256(lines joined with "\n")` stands at the end of
+  the statement. The lines are `leaders` when the first one drawn into each team is its leader, `name 1 Tigers` for a team
+  with a name of its own, then the rules in order: `with 4 5` (these people in one team), `apart 1 2 3` (each in a team of
+  their own), people counted from 1 in wheel order.
+- **Teams with rules:** place `p` in the draw order belongs to team `p mod teams`, and the people the rules name are placed
+  first. People who are to be together, also through several rules, are one group. Groups go in this order: most people,
+  then most people to stay apart from (the sizes of its `apart` rules, each less one, added up), then the lowest position
+  on the wheel. A group's first draw picks one of the free places, counted team by team, in the teams with room for the whole
+  group and nobody there it must stay apart from; each further person of the group (in wheel order) draws one of the places
+  still free in that team. Everyone else is then drawn, in the usual way, into the places left from first to last. `j` counts
+  all these draws in one row. If a group finds no such team, everything starts again with the seed `SHA-256(seed ":again1")`,
+  then `":again2"` and so on.
 - **Elimination:** everyone is drawn; draw `j` is out in round `j + 1`, and the last one drawn is left standing.
 - **Linked wheels:** wheel 2 is drawn the same way with the same seed and its own fingerprint,
   `SHA-256(seed ":" wheel2_fingerprint ":" j)`, one draw per winner; winner `j` gets wheel 2's draw `j`.
@@ -197,6 +210,7 @@ The verifier reads the public record at `GET https://spinproof.app/api/spins/{co
 | `client_seed` | Lock v2 browser number (`""` when revealed automatically) |
 | `fingerprint`, `entries_count`, `entries` | the list's fingerprint, its size, and the names (or `null` when shortened) |
 | `mode`, `winners_count`, `teams_count`, `teams` | how the draw was made, and the teams it produced |
+| `team_setup` | teams with names, leaders or rules: `{leaders, names, rules: [{kind, who}]}` with 0-based positions in `who`; empty or missing otherwise |
 | `weighted`, `weights` | weighted draw and each entry's weight (public even when names are shortened) |
 | `prizes`, `prizes_fingerprint`, `prize_winners` | linked wheels: wheel 2's list, fingerprint and draws |
 | `more` | linked wheels 3 to 5, in order: a list of `{title, prizes, prizes_fingerprint, prize_winners}`; empty or missing with two wheels |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 – 28 December 2026
+
+- Teams can now have names, leaders and rules (`team_setup` in the proof record): who had to be together and who apart.
+  Their fingerprint stands at the end of the draw statement, and a draw with rules is repeated and checked against them.
+  Teams without any of this are checked exactly as before. An older copy reports a statement that does not match for
+  these spins.
+- New fixtures `v2-teams-rules.json` and `v2-teams-names.json` and new shared test vectors (`teams_rules`).
+
 ## 1.1.0 – 28 December 2026
 
 - Linked wheels can now be three, four or five (`more` in the proof record): their fingerprints stand at the end of the
