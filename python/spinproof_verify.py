@@ -27,9 +27,9 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 SITE = 'https://spinproof.app'
 USER_AGENT = f'spinproof-verifier/{__version__} (Python)'
@@ -66,15 +66,20 @@ def lock_v1(secret: str) -> str:
 
 
 def statement(fp: str, entries_count: int, mode: str, draws: int, teams: Optional[int], is_weighted: bool,
-              prizes_fp: Optional[str]) -> str:
+              prizes_fp: Optional[str], more_fps: Sequence[str] = ()) -> str:
     """Lock v2: the draw statement sealed by the lock (what is drawn, from which list, and how)."""
     return ':'.join(['spinproof-v2', fp, str(entries_count), mode, str(draws), str(teams or 0),
-                     '1' if is_weighted else '0', prizes_fp or '-'])
+                     '1' if is_weighted else '0', prizes_fp or '-', *more_fps])
 
 
 def lock_v2(secret: str, stmt: str) -> str:
     """Lock v2: SHA-256 of secret ":" statement."""
     return sha256(f'{secret}:{stmt}')
+
+
+def wheel_seed(seed: str, wheel: int) -> str:
+    """Linked wheels 3 to 5: each has a seed of its own, made from the draw seed and the wheel's number."""
+    return sha256(f'{seed}:wheel{wheel}')
 
 
 def spin_seed(secret: str, client_seed: Optional[str]) -> str:
@@ -181,7 +186,8 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
 
     # 1. The lock was published before the spin; only the real secret (and statement) give the same hash.
     if v2:
-        stmt = statement(fp, n, mode, count, proof.get('teams_count'), is_weighted, proof.get('prizes_fingerprint'))
+        stmt = statement(fp, n, mode, count, proof.get('teams_count'), is_weighted, proof.get('prizes_fingerprint'),
+                         [wheel.get('prizes_fingerprint') or '' for wheel in proof.get('more') or []])
         add(stmt == proof.get('statement') and lock_v2(secret, stmt) == proof.get('commitment'),
             'Lock v2: SHA-256(secret:statement) is exactly the lock published before the spin, and the statement '
             f'matches this draw ({mode}, {count} drawn from {n}).')
@@ -252,15 +258,20 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
 
     # 7. Linked wheels: wheel 2 is drawn with the same seed and its own fingerprint, one draw per winner.
     if mode == 'linked':
-        prizes = proof.get('prizes') or []
-        prize_winners = proof.get('prize_winners') or []
-        prizes_fp = proof.get('prizes_fingerprint')
-        add(fingerprint(prizes) == prizes_fp, f"Wheel 2: its {len(prizes)} items are exactly the ones that were locked.")
-        drawn = pick_indexes(seed, prizes_fp or '', len(prizes), count)
-        add(len(drawn) == len(prize_winners) and all(
-            p.get('index') == i and prizes[i] == p.get('name') for p, i in zip(prize_winners, drawn)),
-            'Wheel 2: the same seed gives each winner exactly this item: '
-            + ', '.join(f"{w.get('name')} → {p.get('name')}" for w, p in zip(winners, prize_winners)) + '.')
+        # Wheels 3 to 5 ('more') are drawn the same way, each with a seed of its own.
+        for number, wheel in enumerate([proof, *(proof.get('more') or [])], start=2):
+            prizes = wheel.get('prizes') or []
+            prize_winners = wheel.get('prize_winners') or []
+            prizes_fp = wheel.get('prizes_fingerprint')
+            add(fingerprint(prizes) == prizes_fp,
+                f"Wheel {number}: its {len(prizes)} items are exactly the ones that were locked.")
+            own_seed = seed if number == 2 else wheel_seed(seed, number)
+            drawn = pick_indexes(own_seed, prizes_fp or '', len(prizes), count)
+            add(len(drawn) == len(prize_winners) and all(
+                p.get('index') == i and prizes[i] == p.get('name') for p, i in zip(prize_winners, drawn)),
+                f"Wheel {number}: {'the same seed' if number == 2 else 'its own seed, made from the same one,'} "
+                'gives each winner exactly this item: '
+                + ', '.join(f"{w.get('name')} → {p.get('name')}" for w, p in zip(winners, prize_winners)) + '.')
 
     if entries is None:
         checks.append(Check('skip', 'Entries: the host shortened the names on the public proof, so the list itself '
@@ -299,7 +310,8 @@ def result_line(proof: dict) -> str:
     if mode == 'eliminate':
         return f"{winners[-1]['name']} was left standing" if winners else ''
     if mode == 'linked':
-        return ', '.join(f"{w['name']} → {p['name']}" for w, p in zip(winners, proof.get('prize_winners') or []))
+        wheels = [wheel.get('prize_winners') or [] for wheel in [proof, *(proof.get('more') or [])]]
+        return ', '.join(f"{w['name']} → {' · '.join(p['name'] for p in given)}" for w, *given in zip(winners, *wheels))
     return ', '.join(w['name'] for w in winners)
 
 
