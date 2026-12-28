@@ -39,5 +39,64 @@
              "seed": "6129569689bb7a84d7917412eac890e6b5f685114c907663df991e7f2dad72f3",
              "pick_2": [0, 3]}
         ]
+    },
+    "teams_rules": {
+        "about": "Teams with rules. The seed of draw k is SHA-256('team vector k'); rules hold 0-based positions, seal lines count from 1.",
+        "entries": [
+            "Ada",
+            "Ben",
+            "Cem",
+            "Dua",
+            "Eva",
+            "Finn",
+            "Gita",
+            "Hugo",
+            "Ines",
+            "Jon"
+        ],
+        "seal": {
+            "setup": {
+                "leaders": true,
+                "names": [
+                    "Red",
+                    "",
+                    "नीलो"
+                ],
+                "rules": [
+                    {"kind": "apart", "who": [0, 1, 2]},
+                    {"kind": "with", "who": [3, 4]},
+                    {"kind": "with", "who": [4, 7]},
+                    {"kind": "apart", "who": [5, 7]}
+                ]
+            },
+            "sha256": "8e0c53e67ee1fda5ab7e507650ce26447dac0db600d78e8a8696d5121166ac02"
+        },
+        "rules": [
+            {"kind": "apart", "who": [0, 1, 2]},
+            {"kind": "with", "who": [3, 4]},
+            {"kind": "with", "who": [4, 7]},
+            {"kind": "apart", "who": [5, 7]}
+        ],
+        "draws": [
+            {"k": 0, "teams": 3, "order": [3, 0, 5, 4, 8, 1, 7, 9, 6, 2]},
+            {"k": 5, "teams": 3, "order": [7, 1, 9, 3, 8, 5, 4, 6, 2, 0]},
+            {"k": 1, "teams": 4, "order": [8, 7, 5, 6, 1, 3, 2, 0, 9, 4]}
+        ],
+        "ring": {
+            "about": "The first six people in a ring, each apart from the next: some draws have to start again.",
+            "rules": [
+                {"kind": "apart", "who": [0, 1]},
+                {"kind": "apart", "who": [1, 2]},
+                {"kind": "apart", "who": [2, 3]},
+                {"kind": "apart", "who": [3, 4]},
+                {"kind": "apart", "who": [4, 5]},
+                {"kind": "apart", "who": [0, 5]}
+            ],
+            "draws": [
+                {"k": 0, "teams": 3, "order": [4, 2, 0, 1, 5, 3]},
+                {"k": 5, "teams": 3, "order": [3, 2, 1, 5, 0, 4]},
+                {"k": 9, "teams": 3, "order": [3, 2, 1, 0, 4, 5]}
+            ]
+        }
     }
 }

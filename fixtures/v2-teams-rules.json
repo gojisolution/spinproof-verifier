@@ -1,0 +1,154 @@
+{
+    "id": "example-v2-teams-rules",
+    "title": "Example v2-teams-rules",
+    "spin_number": 1,
+    "entries_count": 10,
+    "entries": [
+        "Ada",
+        "Ben/Bea",
+        "Cem \"C\"",
+        "Dua",
+        "Eva",
+        "Finn\\x",
+        "Gita",
+        "Hugo",
+        "नीलो",
+        "Jon"
+    ],
+    "winners_count": 10,
+    "mode": "teams",
+    "teams_count": 3,
+    "teams": [
+        [
+            {
+                "index": 0,
+                "name": "Ada"
+            },
+            {
+                "index": 8,
+                "name": "नीलो"
+            },
+            {
+                "index": 9,
+                "name": "Jon"
+            },
+            {
+                "index": 6,
+                "name": "Gita"
+            }
+        ],
+        [
+            {
+                "index": 5,
+                "name": "Finn\\x"
+            },
+            {
+                "index": 7,
+                "name": "Hugo"
+            },
+            {
+                "index": 1,
+                "name": "Ben/Bea"
+            }
+        ],
+        [
+            {
+                "index": 4,
+                "name": "Eva"
+            },
+            {
+                "index": 3,
+                "name": "Dua"
+            },
+            {
+                "index": 2,
+                "name": "Cem \"C\""
+            }
+        ]
+    ],
+    "team_setup": {
+        "leaders": true,
+        "names": [
+            "Tigers",
+            "",
+            "A/B \"x\""
+        ],
+        "rules": [
+            {
+                "kind": "apart",
+                "who": [
+                    0,
+                    1,
+                    2
+                ]
+            },
+            {
+                "kind": "with",
+                "who": [
+                    3,
+                    4
+                ]
+            }
+        ]
+    },
+    "team_seal": "6cd3a50bb65102d29a4bb9e7865f30d44b27d12bcb94e573d05933ea62612758",
+    "weighted": false,
+    "weights": null,
+    "drand": null,
+    "fingerprint": "ff03a1a70f183b2827eed4eec2471026f2eefa78ef8d48a56d2f036468729857",
+    "prize_title": null,
+    "prizes": null,
+    "prizes_fingerprint": null,
+    "prize_winners": null,
+    "more": null,
+    "commitment": "c8a1da5c853111545a4c0c30e7fcc7f1ad1111f6adc65062edfbcfaaffa5da17",
+    "version": 2,
+    "statement": "spinproof-v2:ff03a1a70f183b2827eed4eec2471026f2eefa78ef8d48a56d2f036468729857:10:teams:10:3:0:-:6cd3a50bb65102d29a4bb9e7865f30d44b27d12bcb94e573d05933ea62612758",
+    "client_seed": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "locked_at": "2026-12-28T10:59:18.411Z",
+    "revealed_at": "2026-12-28T10:59:18.509Z",
+    "secret": "05fd2a1c5ce14ffe76e41a2028f9da6dc135e108c277582508ed47534c255d20",
+    "winners": [
+        {
+            "index": 0,
+            "name": "Ada"
+        },
+        {
+            "index": 5,
+            "name": "Finn\\x"
+        },
+        {
+            "index": 4,
+            "name": "Eva"
+        },
+        {
+            "index": 8,
+            "name": "नीलो"
+        },
+        {
+            "index": 7,
+            "name": "Hugo"
+        },
+        {
+            "index": 3,
+            "name": "Dua"
+        },
+        {
+            "index": 9,
+            "name": "Jon"
+        },
+        {
+            "index": 1,
+            "name": "Ben/Bea"
+        },
+        {
+            "index": 2,
+            "name": "Cem \"C\""
+        },
+        {
+            "index": 6,
+            "name": "Gita"
+        }
+    ],
+    "proof_url": null
+}

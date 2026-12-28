@@ -1,0 +1,136 @@
+{
+    "id": "example-v2-teams-names",
+    "title": "Example v2-teams-names",
+    "spin_number": 1,
+    "entries_count": 10,
+    "entries": [
+        "Ada",
+        "Ben/Bea",
+        "Cem \"C\"",
+        "Dua",
+        "Eva",
+        "Finn\\x",
+        "Gita",
+        "Hugo",
+        "नीलो",
+        "Jon"
+    ],
+    "winners_count": 10,
+    "mode": "teams",
+    "teams_count": 3,
+    "teams": [
+        [
+            {
+                "index": 2,
+                "name": "Cem \"C\""
+            },
+            {
+                "index": 6,
+                "name": "Gita"
+            },
+            {
+                "index": 4,
+                "name": "Eva"
+            },
+            {
+                "index": 0,
+                "name": "Ada"
+            }
+        ],
+        [
+            {
+                "index": 7,
+                "name": "Hugo"
+            },
+            {
+                "index": 5,
+                "name": "Finn\\x"
+            },
+            {
+                "index": 1,
+                "name": "Ben/Bea"
+            }
+        ],
+        [
+            {
+                "index": 8,
+                "name": "नीलो"
+            },
+            {
+                "index": 3,
+                "name": "Dua"
+            },
+            {
+                "index": 9,
+                "name": "Jon"
+            }
+        ]
+    ],
+    "team_setup": {
+        "leaders": false,
+        "names": [
+            "Red"
+        ],
+        "rules": []
+    },
+    "team_seal": "701036a53935d791adb790267aba609c7d40b3be5780e7ba72b2a7328795260d",
+    "weighted": false,
+    "weights": null,
+    "drand": null,
+    "fingerprint": "ff03a1a70f183b2827eed4eec2471026f2eefa78ef8d48a56d2f036468729857",
+    "prize_title": null,
+    "prizes": null,
+    "prizes_fingerprint": null,
+    "prize_winners": null,
+    "more": null,
+    "commitment": "9348f273adaf4b57d24a07a530f82149bdf1f80cd594ae9cc0b0fd31718d4ba5",
+    "version": 2,
+    "statement": "spinproof-v2:ff03a1a70f183b2827eed4eec2471026f2eefa78ef8d48a56d2f036468729857:10:teams:10:3:0:-:701036a53935d791adb790267aba609c7d40b3be5780e7ba72b2a7328795260d",
+    "client_seed": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "locked_at": "2026-12-28T10:59:18.816Z",
+    "revealed_at": "2026-12-28T10:59:18.856Z",
+    "secret": "4ca595a3a2fc7f462e6175d3414436d2520927baeab1f5a4405eeb829ff4f758",
+    "winners": [
+        {
+            "index": 2,
+            "name": "Cem \"C\""
+        },
+        {
+            "index": 7,
+            "name": "Hugo"
+        },
+        {
+            "index": 8,
+            "name": "नीलो"
+        },
+        {
+            "index": 6,
+            "name": "Gita"
+        },
+        {
+            "index": 5,
+            "name": "Finn\\x"
+        },
+        {
+            "index": 3,
+            "name": "Dua"
+        },
+        {
+            "index": 4,
+            "name": "Eva"
+        },
+        {
+            "index": 1,
+            "name": "Ben/Bea"
+        },
+        {
+            "index": 9,
+            "name": "Jon"
+        },
+        {
+            "index": 0,
+            "name": "Ada"
+        }
+    ],
+    "proof_url": null
+}
