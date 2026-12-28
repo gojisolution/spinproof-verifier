@@ -10,7 +10,7 @@
 // Exit code (command line): 0 when every check passed, 1 when a check failed, 2 when the proof could not be checked.
 // The maths is described in the README of this repository; python/spinproof_verify.py does exactly the same.
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 export const SITE = 'https://spinproof.app';
 
 // drand quicknet, the chain SpinProof's scheduled draws use.
@@ -275,7 +275,7 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
         const shown = JSON.stringify((proof.teams || []).map((team) => team.map((m) => m.index)));
         checks.push(ok(!!dealt && dealt === shown, `Teams: the ${teamsCount} teams follow from the draw order (draw j joins team j mod ${teamsCount} + 1).`));
         if (rules.length) {
-            checks.push(ok(rulesKept(rules, dealTeams(winners.map((w) => w.index), teamsCount)), `Team rules: the teams keep every one of the ${rules.length} rules that were locked before the spin.`));
+            checks.push(ok(rulesKept(rules, dealTeams(winners.map((w) => w.index), teamsCount)), `Team rules: the teams keep ${rules.length === 1 ? 'the one rule that was' : `every one of the ${rules.length} rules that were`} locked before the spin.`));
         }
         if (setup?.names?.length || setup?.leaders) {
             checks.push(v2 ? ok(true, `Team names and leaders: they stand in the lock too${setup.leaders ? ', and the first one drawn into each team is its leader' : ''}.`)
