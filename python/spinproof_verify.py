@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Callable, Optional, Sequence
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 SITE = 'https://spinproof.app'
 USER_AGENT = f'spinproof-verifier/{__version__} (Python)'
@@ -41,6 +41,7 @@ QUICKNET_CHAIN = '52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e9
 DRAND_RELAYS = ('https://api.drand.sh', 'https://drand.cloudflare.com')
 
 MAX_WEIGHT = 100
+MAX_ATTEMPTS = 5000  # teams with rules: how often a draw may start again
 WEIGHT_PATTERN = re.compile(r'^(.*?\S)(?:\s+[xX]|\s*[×*])\s*([0-9]{1,3})\Z')
 HEX64 = re.compile(r'^[0-9a-f]{64}\Z')
 CODE = re.compile(r'^[a-z0-9]{6,16}\Z', re.IGNORECASE)
@@ -133,6 +134,94 @@ def deal_teams(order: list, count: int) -> list[list]:
     return teams
 
 
+def team_seal(setup: dict) -> str:
+    """Teams with names, leaders or rules: the fingerprint of that setup, which ends the draw statement."""
+    lines = ['leaders'] if setup.get('leaders') else []
+    lines += [f'name {i} {name}' for i, name in enumerate(setup.get('names') or [], start=1) if name]
+    lines += [' '.join([rule['kind'], *(str(i + 1) for i in rule['who'])]) for rule in setup.get('rules') or []]
+    return sha256('\n'.join(lines))
+
+
+def rule_groups(rules: list[dict]) -> Optional[list[dict]]:
+    """The people the rules name, in the order they are placed: people kept together are one group, biggest group
+    first, then the one with the most people to stay apart from, then the one that stands first on the list.
+    None when two people would have to be both together and apart."""
+    groups: list[dict] = []
+    for person in sorted({i for rule in rules for i in rule['who']}):
+        groups.append({'who': [person], 'apart': [], 'others': 0})
+    for rule in rules:
+        if rule['kind'] == 'with':
+            joined = [g for g in groups if set(g['who']) & set(rule['who'])]
+            groups = [g for g in groups if g not in joined]
+            groups.append({'who': sorted(i for g in joined for i in g['who']), 'apart': [], 'others': 0})
+    for number, rule in enumerate(rules):
+        if rule['kind'] == 'apart':
+            for group in groups:
+                here = len(set(group['who']) & set(rule['who']))
+                if here > 1:
+                    return None
+                if here:
+                    group['apart'].append(number)
+                    group['others'] += len(rule['who']) - 1
+    return sorted(groups, key=lambda g: (-len(g['who']), -g['others'], g['who'][0]))
+
+
+def team_order(seed: str, fp: str, n: int, teams: int, rules: list[dict]) -> list[int]:
+    """Teams with rules: everyone in draw order, position p joining team (p mod teams).
+
+    The groups are placed first. A group's first draw picks one of the free places in the teams that are open to it
+    (enough room for the whole group, and nobody there it must stay apart from), team by team; each further person of
+    the group draws one of the places still free in that team. Then everyone else is drawn, as in any other draw, into
+    the places left, from the first to the last. When a group finds no open team, everything starts again with the seed
+    SHA-256(seed ":again1"), then ":again2" and so on.
+    """
+    if not rules:
+        return pick_indexes(seed, fp, n, n)
+    groups = rule_groups(rules)
+    for attempt in range(MAX_ATTEMPTS if groups is not None else 0):
+        own = sha256(f'{seed}:again{attempt}') if attempt else seed
+        j = 0
+
+        def draw(choices: int) -> int:
+            nonlocal j
+            value = int(sha256(f'{own}:{fp}:{j}')[:12], 16)
+            j += 1
+            return value % choices
+
+        free = [list(range(team, n, teams)) for team in range(teams)]
+        rules_in = [set() for _ in range(teams)]
+        order: list[Optional[int]] = [None] * n
+        stuck = False
+        for group in groups or []:
+            size = len(group['who'])
+            open_teams = [t for t in range(teams) if len(free[t]) >= size and not rules_in[t] & set(group['apart'])]
+            if not open_teams:
+                stuck = True
+                break
+            seat = draw(sum(len(free[t]) for t in open_teams))
+            for team in open_teams:
+                if seat < len(free[team]):
+                    break
+                seat -= len(free[team])
+            for k, person in enumerate(group['who']):
+                order[free[team].pop(seat if k == 0 else draw(len(free[team])))] = person
+            rules_in[team] |= set(group['apart'])
+        if stuck:
+            continue
+        placed = set(order)
+        rest = [i for i in range(n) if i not in placed]
+        return [person if person is not None else rest.pop(draw(len(rest))) for person in order]
+    return []
+
+
+def rules_kept(rules: list[dict], teams: list[list[int]]) -> bool:
+    """Whether finished teams keep every rule: one team for "with", a team each for "apart"."""
+    team_of = {person: number for number, team in enumerate(teams) for person in team}
+    return all(all(i in team_of for i in rule['who'])
+               and len({team_of[i] for i in rule['who']}) == (1 if rule['kind'] == 'with' else len(rule['who']))
+               for rule in rules)
+
+
 def first_round_after(timestamp: float) -> int:
     """The first drand quicknet round published after a moment (Unix seconds)."""
     return math.ceil((timestamp - QUICKNET_GENESIS) / QUICKNET_PERIOD) + 1
@@ -183,11 +272,14 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
     winners = proof.get('winners') or []
     is_weighted = bool(proof.get('weighted'))
     v2 = int(proof.get('version') or 1) == 2
+    setup = (proof.get('team_setup') if mode == 'teams' else None) or {}  # names, leaders and rules of teams
+    rules = setup.get('rules') or []
 
     # 1. The lock was published before the spin; only the real secret (and statement) give the same hash.
     if v2:
         stmt = statement(fp, n, mode, count, proof.get('teams_count'), is_weighted, proof.get('prizes_fingerprint'),
-                         [wheel.get('prizes_fingerprint') or '' for wheel in proof.get('more') or []])
+                         [team_seal(setup)] if setup
+                         else [wheel.get('prizes_fingerprint') or '' for wheel in proof.get('more') or []])
         add(stmt == proof.get('statement') and lock_v2(secret, stmt) == proof.get('commitment'),
             'Lock v2: SHA-256(secret:statement) is exactly the lock published before the spin, and the statement '
             f'matches this draw ({mode}, {count} drawn from {n}).')
@@ -234,7 +326,8 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
         seed = draw_seed(secret, drand['randomness'])
 
     # 5. The draw itself.
-    indexes = pick_indexes(seed, fp, n, count, draw_weights)
+    indexes = (team_order(seed, fp, n, int(proof.get('teams_count') or 1), rules) if rules
+               else pick_indexes(seed, fp, n, count, draw_weights))
     positions_ok = len(indexes) == len(winners) and all(
         isinstance(w, dict) and w.get('index') == i for w, i in zip(winners, indexes))
     names_ok = entries is None or all(
@@ -255,6 +348,13 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
         shown = [[m.get('index') for m in team] for team in (proof.get('teams') or [])]
         add(bool(dealt) and dealt == shown,
             f'Teams: the {teams_count} teams follow from the draw order (draw j joins team j mod {teams_count} + 1).')
+        if rules:
+            add(rules_kept(rules, dealt),
+                f'Team rules: the teams keep every one of the {len(rules)} rules that were locked before the spin.')
+        if setup.get('names') or setup.get('leaders'):
+            checks.append(Check('ok', 'Team names and leaders: they stand in the lock too'
+                                + (', and the first one drawn into each team is its leader.' if setup.get('leaders') else '.'))
+                          if v2 else Check('fail', 'Team names and leaders: this kind of lock cannot hold them.'))
 
     # 7. Linked wheels: wheel 2 is drawn with the same seed and its own fingerprint, one draw per winner.
     if mode == 'linked':
@@ -305,8 +405,9 @@ def result_line(proof: dict) -> str:
     winners = proof.get('winners') or []
     mode = proof.get('mode')
     if mode == 'teams':
-        return '; '.join(f"Team {i + 1}: " + ', '.join(m['name'] for m in team)
-                         for i, team in enumerate(proof.get('teams') or []))
+        names = (proof.get('team_setup') or {}).get('names') or []
+        return '; '.join(f"{names[i] if i < len(names) and names[i] else f'Team {i + 1}'}: "
+                         + ', '.join(m['name'] for m in team) for i, team in enumerate(proof.get('teams') or []))
     if mode == 'eliminate':
         return f"{winners[-1]['name']} was left standing" if winners else ''
     if mode == 'linked':
