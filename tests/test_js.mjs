@@ -121,6 +121,20 @@ test('linked wheels, teams and drand cannot be changed', async () => {
     assert.ok(await fails(drand, { fetchJson: async () => ({ ...beacon, randomness: '1'.repeat(64) }) }));
 });
 
+test('draws of the API: the lock names the drand round', async () => {
+    for (const name of ['v2-drand.json', 'v2-drand-teams.json']) {
+        const proof = load(name);
+        assert.ok(proof.statement.endsWith(`:drand${proof.drand.round}`));
+        const checks = await sv.verify(proof, offline);
+        assert.ok(sv.passed(checks));
+        assert.ok(!checks.some((c) => c.text.startsWith('Browser number')));
+        const other = { ...proof.drand, round: proof.drand.round + 1 };
+        assert.ok(await fails({ ...proof, drand: other }), `${name}: round`);
+        assert.ok(await fails({ ...proof, drand: other, statement: proof.statement.replace(/\d+$/, other.round) }), `${name}: round and statement`);
+        assert.ok(await fails({ ...proof, drand: null }), `${name}: no round`);
+    }
+});
+
 test('hidden names are a note, and unrevealed spins cannot be checked', async () => {
     assert.equal((await sv.verify(load('v1-weighted-hidden.json'), offline)).at(-1).status, 'skip');
     await assert.rejects(sv.verify({ ...load('v1-pick.json'), secret: null, revealed_at: null }), sv.NotCheckable);

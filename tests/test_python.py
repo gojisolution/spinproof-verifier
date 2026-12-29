@@ -156,6 +156,19 @@ class Fixtures(unittest.TestCase):
         later = {**drand['drand'], 'entries_closed_at': '2030-01-01T00:00:00.000Z'}
         self.assertTrue(fails({**drand, 'drand': later}))
 
+    def test_draws_of_the_api(self):
+        for name in ('v2-drand.json', 'v2-drand-teams.json'):
+            proof = load(ROOT / 'fixtures' / name)
+            self.assertTrue(proof['statement'].endswith(f":drand{proof['drand']['round']}"))
+            checks = sv.verify(proof, fetch=None)
+            self.assertTrue(sv.passed(checks))
+            self.assertFalse(any(c.text.startswith('Browser number') for c in checks))
+            other = {**proof['drand'], 'round': proof['drand']['round'] + 1}
+            statement = proof['statement'].rsplit(':', 1)[0] + f":drand{other['round']}"
+            self.assertTrue(fails({**proof, 'drand': other}))
+            self.assertTrue(fails({**proof, 'drand': other, 'statement': statement}))
+            self.assertTrue(fails({**proof, 'drand': None}))
+
     def test_drand_network_comparison(self):
         drand = load(ROOT / 'fixtures' / 'v1-drand.json')
         beacon = {'randomness': drand['drand']['randomness'], 'signature': drand['drand']['signature']}
