@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 – 29 December 2026
+
+- Draws made through the SpinProof API: a Lock v2 without a browser number, whose statement ends with the drand round
+  that decides (`:drand35236004`). The round is checked against the lock, the time of the lock and the drand network.
+  All other proofs are checked exactly as before. An older copy reports a statement that does not match for these draws.
+- New fixtures `v2-drand.json` and `v2-drand-teams.json`, made with real drand rounds.
+
 ## 1.2.1 – 28 December 2026
 
 - Wording only: a spin with a single team rule no longer says "1 rules". Every check is the same as in 1.2.0.

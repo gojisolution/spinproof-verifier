@@ -44,7 +44,7 @@ python python/spinproof_verify.py --json abc23xyz           # machine-readable
 
 ```text
 $ python python/spinproof_verify.py https://spinproof.app/r/cdtupn9m
-SpinProof verifier 1.2.1
+SpinProof verifier 1.3.0
 Proof   https://spinproof.app/r/cdtupn9m
 Title   Verifier example · spin 1 · Lock v2
 Result  Farah, Gabriel
@@ -97,7 +97,7 @@ Every step of the maths is also exported on its own (`fingerprint`, `statement`,
 | Browser number (v2) | The host's browser added its own random number after receiving the lock. |
 | Entries | The list hashes to the fingerprint locked with the spin. Skipped when the host chose to shorten names on the public proof. |
 | Weights | A weighted draw used exactly the published weights. |
-| drand (scheduled draws) | The randomness is the SHA-256 of the round's signature, the round is the first published after entries closed, and two public drand relays return the same round. |
+| drand (scheduled draws and the API) | The randomness is the SHA-256 of the round's signature, the round is the first published after entries closed, and two public drand relays return the same round. |
 | Draw | Recomputing the draw gives exactly the published winners, in order. |
 | Teams | The teams follow from the draw order. |
 | Team rules, names and leaders | Who had to be together and who apart, what the teams are called and whether they have leaders were sealed in the lock, and the teams keep every rule. |
@@ -137,6 +137,20 @@ seed      = SHA-256(secret ":" browser_number)
 lock = SHA-256(secret)
 seed = secret
 ```
+
+### Draws made through the SpinProof API
+
+Nobody sits at a browser there, so public randomness takes the place of the browser's number. The lock is Lock v2, and
+its statement ends with the [drand](https://drand.love) quicknet round that decides, the first one published after the
+lock:
+
+```
+statement = … ":" wheel2_fingerprint [":" team_fingerprint] ":drand" round
+seed      = SHA-256(secret ":" randomness)        where randomness = SHA-256(signature bytes)
+```
+
+Because the round stands in the lock, it cannot be exchanged for another one later. `client_seed` is `null` and
+`entries_closed_at` is the time of the lock. Everything else about the round is as in the next section.
 
 ### Scheduled draws
 
@@ -207,14 +221,14 @@ The verifier reads the public record at `GET https://spinproof.app/api/spins/{co
 | `commitment` | the lock published before the spin |
 | `statement` | Lock v2 draw statement |
 | `secret` | the server's secret, published after the reveal |
-| `client_seed` | Lock v2 browser number (`""` when revealed automatically) |
+| `client_seed` | Lock v2 browser number (`""` when revealed automatically, `null` for a draw of the API) |
 | `fingerprint`, `entries_count`, `entries` | the list's fingerprint, its size, and the names (or `null` when shortened) |
 | `mode`, `winners_count`, `teams_count`, `teams` | how the draw was made, and the teams it produced |
 | `team_setup` | teams with names, leaders or rules: `{leaders, names, rules: [{kind, who}]}` with 0-based positions in `who`; empty or missing otherwise |
 | `weighted`, `weights` | weighted draw and each entry's weight (public even when names are shortened) |
 | `prizes`, `prizes_fingerprint`, `prize_winners` | linked wheels: wheel 2's list, fingerprint and draws |
 | `more` | linked wheels 3 to 5, in order: a list of `{title, prizes, prizes_fingerprint, prize_winners}`; empty or missing with two wheels |
-| `drand` | scheduled draws: `round`, `randomness`, `signature`, `chain`, `entries_closed_at` |
+| `drand` | scheduled draws and draws of the API: `round`, `randomness`, `signature`, `chain`, `entries_closed_at` |
 | `winners` | the draws in order, each `{index, name}` (0-based position in wheel order) |
 | `locked_at`, `revealed_at` | when the spin was locked and revealed |
 
@@ -228,7 +242,7 @@ node --test tests/test_js.mjs
 The tests run offline. [`fixtures/vectors.json`](fixtures/vectors.json) holds known answers shared with
 SpinProof's own test suite, so any new implementation can be checked against them. The `fixtures/v*.json` files
 are complete proof records in every mode (Lock v1, Lock v2, weighted, teams, elimination, linked wheels, an
-automatic reveal and a scheduled draw on a real drand round). They were made on a test copy of SpinProof with
+automatic reveal, a scheduled draw and draws of the API on real drand rounds). They were made on a test copy of SpinProof with
 made-up names and do not exist on spinproof.app. The tests also change each fixture (a winner, the secret, the lock,
 the mode, the browser number, the teams, wheels 2 to 5, the drand round) and expect every change to be caught.
 
