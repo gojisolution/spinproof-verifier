@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Callable, Optional, Sequence
 
-__version__ = '1.2.1'
+__version__ = '1.3.0'
 
 SITE = 'https://spinproof.app'
 USER_AGENT = f'spinproof-verifier/{__version__} (Python)'
@@ -67,10 +67,15 @@ def lock_v1(secret: str) -> str:
 
 
 def statement(fp: str, entries_count: int, mode: str, draws: int, teams: Optional[int], is_weighted: bool,
-              prizes_fp: Optional[str], more_fps: Sequence[str] = ()) -> str:
-    """Lock v2: the draw statement sealed by the lock (what is drawn, from which list, and how)."""
+              prizes_fp: Optional[str], more_fps: Sequence[str] = (), drand_round: Optional[int] = None) -> str:
+    """Lock v2: the draw statement sealed by the lock (what is drawn, from which list, and how).
+
+    A draw made through the SpinProof API has no browser; its statement ends with the drand round that decides,
+    `drand35237518`.
+    """
     return ':'.join(['spinproof-v2', fp, str(entries_count), mode, str(draws), str(teams or 0),
-                     '1' if is_weighted else '0', prizes_fp or '-', *more_fps])
+                     '1' if is_weighted else '0', prizes_fp or '-', *more_fps,
+                     *([f'drand{drand_round}'] if drand_round else [])])
 
 
 def lock_v2(secret: str, stmt: str) -> str:
@@ -275,11 +280,14 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
     setup = (proof.get('team_setup') if mode == 'teams' else None) or {}  # names, leaders and rules of teams
     rules = setup.get('rules') or []
 
+    drand = proof.get('drand')
+
     # 1. The lock was published before the spin; only the real secret (and statement) give the same hash.
     if v2:
         stmt = statement(fp, n, mode, count, proof.get('teams_count'), is_weighted, proof.get('prizes_fingerprint'),
                          [team_seal(setup)] if setup
-                         else [wheel.get('prizes_fingerprint') or '' for wheel in proof.get('more') or []])
+                         else [wheel.get('prizes_fingerprint') or '' for wheel in proof.get('more') or []],
+                         drand['round'] if drand else None)
         add(stmt == proof.get('statement') and lock_v2(secret, stmt) == proof.get('commitment'),
             'Lock v2: SHA-256(secret:statement) is exactly the lock published before the spin, and the statement '
             f'matches this draw ({mode}, {count} drawn from {n}).')
@@ -288,7 +296,7 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
             'Lock: SHA-256 of the revealed secret is exactly the lock published before the spin.')
 
     seed = secret
-    if v2:
+    if v2 and not drand:
         client_seed = proof.get('client_seed') or ''
         if client_seed:
             add(bool(HEX64.match(client_seed)),
@@ -314,8 +322,7 @@ def verify(proof: dict, fetch: Optional[Fetch] = None) -> list[Check]:
             and (not published or draw_weights == published),
             f'Weights: a weighted draw with {sum(draw_weights or [])} chances across {n} entries.')
 
-    # 4. Scheduled draws: public randomness from drand, published only after entries closed.
-    drand = proof.get('drand')
+    # 4. Scheduled draws and draws of the API: public randomness from drand, published only after entries closed.
     if drand:
         add(hashlib.sha256(bytes.fromhex(drand['signature'])).hexdigest() == drand['randomness'],
             f"drand: the randomness is exactly the SHA-256 of round {drand['round']:,}'s signature.")
