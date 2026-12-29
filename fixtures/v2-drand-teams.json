@@ -1,0 +1,115 @@
+{
+    "id": "example-v2-drand-teams",
+    "title": "Example v2-drand-teams",
+    "spin_number": 1,
+    "entries_count": 6,
+    "entries": [
+        "Ivan Kim",
+        "Farah Lopez",
+        "Ben Silva",
+        "Aiko Mori",
+        "Lena Novak",
+        "Omar Haddad"
+    ],
+    "winners_count": 6,
+    "mode": "teams",
+    "teams_count": 2,
+    "teams": [
+        [
+            {
+                "index": 4,
+                "name": "Lena Novak"
+            },
+            {
+                "index": 3,
+                "name": "Aiko Mori"
+            },
+            {
+                "index": 0,
+                "name": "Ivan Kim"
+            }
+        ],
+        [
+            {
+                "index": 2,
+                "name": "Ben Silva"
+            },
+            {
+                "index": 5,
+                "name": "Omar Haddad"
+            },
+            {
+                "index": 1,
+                "name": "Farah Lopez"
+            }
+        ]
+    ],
+    "team_setup": {
+        "leaders": true,
+        "names": [
+            "Red",
+            "Blue"
+        ],
+        "rules": [
+            {
+                "kind": "apart",
+                "who": [
+                    0,
+                    2
+                ]
+            }
+        ]
+    },
+    "team_seal": "098e47155d931ad984ccd1d7262e67b37917b73d45ddb4716860c4b11fa2d271",
+    "weighted": false,
+    "weights": null,
+    "drand": {
+        "round": 35236005,
+        "signature": "aa4cd5ac83ed723ea3a0dcdf8aaf5941e72d8d62265f888dc41928519eec307d2651f4aa09cfee50ce78f8143cb8cf8a",
+        "randomness": "8a3b08000f0cc08476b3bbc16fb93f2c3c1723076be2413f051dcc85a874a018",
+        "chain": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+        "url": "https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35236005",
+        "entries_closed_at": "2026-12-29T02:29:38.434Z"
+    },
+    "fingerprint": "2e230237efcef249f242a35b21d20675f287c04f9553f7b3f5bb798d1741d32e",
+    "prize_title": null,
+    "prizes": null,
+    "prizes_fingerprint": null,
+    "prize_winners": null,
+    "more": null,
+    "commitment": "423ae9f89cbf767345a60e49d79b2a4a62e47472caab9aa2a02cf62dc5e5e685",
+    "version": 2,
+    "statement": "spinproof-v2:2e230237efcef249f242a35b21d20675f287c04f9553f7b3f5bb798d1741d32e:6:teams:6:2:0:-:098e47155d931ad984ccd1d7262e67b37917b73d45ddb4716860c4b11fa2d271:drand35236005",
+    "client_seed": null,
+    "made_by": "Winter Shop",
+    "locked_at": "2026-12-29T02:29:38.434Z",
+    "revealed_at": "2026-12-29T02:29:40.673Z",
+    "secret": "18a93e3d339306ea3991381a35b9d718511b2d52e4fdb12cac4a3773ff9a2dae",
+    "winners": [
+        {
+            "index": 4,
+            "name": "Lena Novak"
+        },
+        {
+            "index": 2,
+            "name": "Ben Silva"
+        },
+        {
+            "index": 3,
+            "name": "Aiko Mori"
+        },
+        {
+            "index": 5,
+            "name": "Omar Haddad"
+        },
+        {
+            "index": 0,
+            "name": "Ivan Kim"
+        },
+        {
+            "index": 1,
+            "name": "Farah Lopez"
+        }
+    ],
+    "proof_url": null
+}

@@ -1,0 +1,48 @@
+{
+    "id": "example-v2-drand",
+    "title": "Example v2-drand",
+    "spin_number": 1,
+    "entries_count": 6,
+    "entries": null,
+    "winners_count": 2,
+    "mode": "pick",
+    "teams_count": null,
+    "teams": null,
+    "team_setup": null,
+    "team_seal": null,
+    "weighted": false,
+    "weights": null,
+    "drand": {
+        "round": 35236004,
+        "signature": "8a7604710deb0e0feb8ef6439e668c593321a838fccab3191f3c03bda60704ef47d07c7f1cc7ca85b14a5acfad2fa888",
+        "randomness": "6e3fa9bb34b50859e28dbba52ae71a9d92ba2dbea2fa591b7e5b28ac2e1a861e",
+        "chain": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+        "url": "https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35236004",
+        "entries_closed_at": "2026-12-29T02:29:35.007Z"
+    },
+    "fingerprint": "2e230237efcef249f242a35b21d20675f287c04f9553f7b3f5bb798d1741d32e",
+    "prize_title": null,
+    "prizes": null,
+    "prizes_fingerprint": null,
+    "prize_winners": null,
+    "more": null,
+    "commitment": "5b88bc870e0cdb212c9deb47d024126964210739123405b3268aa907955a56f6",
+    "version": 2,
+    "statement": "spinproof-v2:2e230237efcef249f242a35b21d20675f287c04f9553f7b3f5bb798d1741d32e:6:pick:2:0:0:-:drand35236004",
+    "client_seed": null,
+    "made_by": "Winter Shop",
+    "locked_at": "2026-12-29T02:29:35.007Z",
+    "revealed_at": "2026-12-29T02:29:37.968Z",
+    "secret": "6445a8374a640a6436650ccaaf2bcf0dea4296a764d03fb546685bb2321e9c19",
+    "winners": [
+        {
+            "index": 1,
+            "name": "Farah Lopez"
+        },
+        {
+            "index": 3,
+            "name": "Aiko Mori"
+        }
+    ],
+    "proof_url": null
+}
