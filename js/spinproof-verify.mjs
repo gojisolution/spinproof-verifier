@@ -10,7 +10,7 @@
 // Exit code (command line): 0 when every check passed, 1 when a check failed, 2 when the proof could not be checked.
 // The maths is described in the README of this repository; python/spinproof_verify.py does exactly the same.
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 export const SITE = 'https://spinproof.app';
 
 // drand quicknet, the chain SpinProof's scheduled draws use.
@@ -44,9 +44,12 @@ export const fingerprint = (entries) => sha256(entries.join('\n'));
 /** Lock v1: SHA-256 of the secret. */
 export const lockV1 = (secret) => sha256(secret);
 
-/** Lock v2: the draw statement sealed by the lock (what is drawn, from which list, and how). */
-export const statement = (fp, entriesCount, mode, draws, teams, isWeighted, prizesFp, moreFps = []) =>
-    ['spinproof-v2', fp, entriesCount, mode, draws, teams || 0, isWeighted ? 1 : 0, prizesFp || '-', ...moreFps].join(':');
+/**
+ * Lock v2: the draw statement sealed by the lock (what is drawn, from which list, and how). A draw made through the
+ * SpinProof API has no browser; its statement ends with the drand round that decides, `drand35237518`.
+ */
+export const statement = (fp, entriesCount, mode, draws, teams, isWeighted, prizesFp, moreFps = [], round = null) =>
+    ['spinproof-v2', fp, entriesCount, mode, draws, teams || 0, isWeighted ? 1 : 0, prizesFp || '-', ...moreFps, ...(round ? [`drand${round}`] : [])].join(':');
 
 /** Lock v2: SHA-256 of secret ":" statement. */
 export const lockV2 = (secret, stmt) => sha256(`${secret}:${stmt}`);
@@ -217,7 +220,7 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
 
     // 1. The lock was published before the spin; only the real secret (and statement) give the same hash.
     if (v2) {
-        const stmt = statement(fp, n, mode, count, proof.teams_count, isWeighted, proof.prizes_fingerprint, setup ? [await teamSeal(setup)] : (proof.more || []).map((w) => w.prizes_fingerprint));
+        const stmt = statement(fp, n, mode, count, proof.teams_count, isWeighted, proof.prizes_fingerprint, setup ? [await teamSeal(setup)] : (proof.more || []).map((w) => w.prizes_fingerprint), drand?.round);
         checks.push(ok(stmt === proof.statement && (await lockV2(secret, stmt)) === proof.commitment,
             `Lock v2: SHA-256(secret:statement) is exactly the lock published before the spin, and the statement matches this draw (${mode}, ${count} drawn from ${n}).`));
     } else {
@@ -225,7 +228,7 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
     }
 
     let seed = secret;
-    if (v2) {
+    if (v2 && !drand) {
         const clientSeed = proof.client_seed || '';
         checks.push(clientSeed
             ? ok(HEX64.test(clientSeed), `Browser number: the host's browser added its own random number after the lock (${clientSeed.slice(0, 12)}…), so neither the server nor the host could choose the result alone.`)
@@ -249,7 +252,7 @@ export async function verify(proof, { fetchJson = defaultFetchJson } = {}) {
         checks.push(ok(valid, `Weights: a weighted draw with ${(drawWeights || []).reduce((a, b) => a + b, 0)} chances across ${n} entries.`));
     }
 
-    // 4. Scheduled draws: public randomness from drand, published only after entries closed.
+    // 4. Scheduled draws and draws of the API: public randomness from drand, published only after entries closed.
     if (drand) {
         checks.push(ok((await sha256Bytes(drand.signature)) === drand.randomness, `drand: the randomness is exactly the SHA-256 of round ${num(drand.round)}'s signature.`));
         const first = firstRoundAfter(Date.parse(drand.entries_closed_at) / 1000);
